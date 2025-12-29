@@ -1,0 +1,219 @@
+productSlice.js
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+export const fetchProduct=createAsyncThunk('products',async()=>{
+    const resp=await fetch('https://dummyjson.com/products');
+    const jsonresp=await resp.json();
+    return jsonresp.products
+})
+const initialState={
+    items:[],
+    status:undefined,
+    error:null
+}
+
+const productSlice=createSlice({
+    name:'products',
+    initialState,
+    extraReducers:(builder)=>{
+        builder.addCase(fetchProduct.fulfilled,(state,action)=>{
+            state.status='succeeded',
+            state.items=action.payload
+        })
+    }   
+})
+export default productSlice.reducer;
+
+slice.js
+import { createSlice, } from "@reduxjs/toolkit"
+
+const initialState={
+    value:0,
+    items:localStorage.getItem('cart') ? JSON.parse(localStorage.getItem('cart')) : [],
+}
+
+const addToCart=createSlice({
+    name:'cart',
+    initialState,
+    reducers:{
+        addItem:(state,action)=>{
+            state.items.push(action.payload)
+            localStorage.setItem('cart',JSON.stringify(state.items))
+        },
+        removeItem:(state,action)=>{
+            // state.value>0?state.value-=1 : null
+            const removeData=state.items.filter((item)=>item.id!==action.payload.id);
+            state.items=removeData;
+            localStorage.setItem('cart',JSON.stringify(removeData));
+
+        },
+        clearItems:(state)=>{
+            state.value=0
+        }
+    }
+})
+
+export const {addItem,removeItem,clearItems} =addToCart.actions
+export default addToCart.reducer;
+
+store.js
+import { configureStore } from '@reduxjs/toolkit';
+import cartReducer from './slice'
+import productsReducer from './productSlice';
+const store=configureStore({
+    reducer:{
+        cart:cartReducer,
+        products:productsReducer
+    }
+})
+export default store;
+
+Header.jsx
+import React from "react";
+import AddCart from "./AddCart";
+import { Link } from "react-router-dom";
+function Header() {
+  return (
+    <>
+    <div >
+      <header className="header">
+        <div className="logo">MyShop</div>
+        <nav className="nav">
+          <li><Link to='/'>Home</Link></li>
+        </nav>
+            <AddCart/>
+      </header>
+      </div>
+      
+    </>
+  );
+}
+export default Header;
+
+
+Product.jsx
+import React, { useEffect } from "react";
+// import smartwatch from './images/smartwatch.jpg'
+// import bluetoothSpeaker from './images/bluetoothSpeaker.jpg'
+// import headphone from './images/headphone.jpg'
+import { addItem, removeItem} from "./redux/slice";
+import { useDispatch, useSelector } from "react-redux";
+import {fetchProduct} from './redux/productSlice'
+
+function Product() {
+    const dispatch=useDispatch()
+    useEffect(()=>{
+        dispatch(fetchProduct())
+    },[dispatch]);
+    const selectorProducts=useSelector((state)=>state.products.items)
+    console.log(selectorProducts)
+
+    const selectorCart=useSelector((state)=>state.cart.items);
+    console.log(selectorCart)
+  return (
+    <>
+      <h1 className="title">Products</h1>
+             <div className="product-container">
+        {selectorProducts.map((i) => (
+          <div className="product-card" key={i.id}>
+            <img src={i.thumbnail} alt={i.title} />
+            <h3>{i.title}</h3>
+            <p>{i.brand}</p>
+            <p className="price">${i.price}</p>
+            <p>ratting :{i.rating}</p>
+            {
+                selectorCart.find((cartItem)=> cartItem.id === i.id) ? <button onClick={()=>dispatch(removeItem(i))} style={{backgroundColor:'red'}} className="btn">Remove Item</button>
+                : <button className="btn" onClick={()=>dispatch(addItem(i))}>Add To Cart</button>
+            }
+            
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+export default Product;
+
+
+AddCart.jsx
+import React from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { clearItems } from "./redux/slice";
+import { Link } from "react-router-dom";
+function AddCart() {
+  const selector = useSelector((state) => state.cart.items);
+  console.log(selector);
+  const dispatch = useDispatch();
+  return (
+    <>
+      
+        <div className="header">
+          <button onClick={() => dispatch(clearItems())}>
+            clear all items
+          </button>
+          
+          <div className="cart">
+            <Link to="/cart">
+            🛒
+            </Link>
+            <span className="cart-count">
+              {selector.length > 0 ? selector.length : 0}
+            </span>
+          </div>
+          
+        </div>
+     
+    </>
+  );
+}
+export default AddCart;
+
+App.jsx
+import React from 'react';
+import Header from './Header';
+import Product from './Product';
+import { BrowserRouter } from 'react-router-dom'
+import CartList from './CartList';
+function App() {
+  return (
+    <>
+      <BrowserRouter>
+         <Header/>
+         <Routes>
+            <Route path='/' element={<Product/>}/>
+            <Route path='/cart' element={ <CartList/>}/>
+         </Routes>
+      </BrowserRouter>
+    </>
+  )
+}
+export default App
+
+CartList.jsx
+import React from 'react';
+import { useSelector } from 'react-redux';
+function CartList(){
+    const addedItems=useSelector((state)=>state.cart.items)
+    return(
+        <>
+            <div className='cart-container'>
+                <div className='cart-header'>
+                    <h2>Your Cart Items</h2>
+                </div>
+                {
+                    addedItems.length>0 ? addedItems.map((item) =>
+                        <div key={item.id} className='cart-item'>
+                            <div className='item-info'>
+                                <img src={item.thumbnail}/>
+                                <div className='item-detail'>
+                                    <h5>{item.title}</h5>
+                                    <p>{item.brand}</p>
+                                </div>
+                            </div>  
+                        </div>
+                    ) : null
+                }
+            </div>
+        </>
+    )
+}
+export default CartList;
